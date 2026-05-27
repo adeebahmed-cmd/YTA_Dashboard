@@ -206,12 +206,6 @@ export function buildInsightCards(rows: AccessibilityDatasetRow[], comparisonFie
     insights.push(`${lowest.name} trails ${highest.name} by ${(highest.score - lowest.score).toFixed(1)} points.`);
   }
 
-  const ramp = parameterScores.find((item) => item.key === 'Entrance Ramp Status');
-  const toilet = parameterScores.find((item) => item.key === 'Toilet Accessibility Status');
-  if (ramp && toilet && ramp.score > toilet.score) {
-    insights.push('Entrance ramp access is stronger than toilet accessibility in this filtered selection.');
-  }
-
   if (comparisonValue) {
     const overall = averageScore(rows);
     const comparisonRows = rows.filter((row) => row[comparisonField] === comparisonValue);

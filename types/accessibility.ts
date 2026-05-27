@@ -8,6 +8,7 @@ export interface LocationScoreBreakdown {
   available: number;
   unavailable: number;
   missingFeatures: AccessibilityColumn[];
+  presentFeatures?: AccessibilityColumn[];
   status: 'High' | 'Moderate' | 'Poor';
 }
 

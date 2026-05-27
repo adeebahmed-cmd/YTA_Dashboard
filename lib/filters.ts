@@ -3,7 +3,6 @@
 export interface DashboardFilters {
   state: string;
   district: string;
-  city: string;
   locationType: string;
   couponCode: string;
 }
@@ -11,7 +10,6 @@ export interface DashboardFilters {
 export const defaultFilters: DashboardFilters = {
   state: 'all',
   district: 'all',
-  city: 'all',
   locationType: 'all',
   couponCode: ''
 };
@@ -22,11 +20,10 @@ export function filterRows(rows: AccessibilityDatasetRow[], filters: DashboardFi
   return rows.filter((row) => {
     const matchesState = filters.state === 'all' || row['State'] === filters.state;
     const matchesDistrict = filters.district === 'all' || row['District'] === filters.district;
-    const matchesCity = filters.city === 'all' || row['City'] === filters.city;
     const matchesLocationType = filters.locationType === 'all' || row['Location Type'] === filters.locationType;
     const matchesCouponCode = normalizedCouponCode.length === 0 || row['Coupon Code'].toLowerCase().includes(normalizedCouponCode);
 
-    return matchesState && matchesDistrict && matchesCity && matchesLocationType && matchesCouponCode;
+    return matchesState && matchesDistrict && matchesLocationType && matchesCouponCode;
   });
 }
 

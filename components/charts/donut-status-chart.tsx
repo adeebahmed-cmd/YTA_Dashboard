@@ -1,18 +1,21 @@
-﻿'use client';
+'use client';
 
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 
 interface DonutStatusChartProps {
   data: {
-    available: number;
-    unavailable: number;
+    full: number;
+    partial: number;
+    none: number;
   };
 }
 
 export function DonutStatusChart({ data }: DonutStatusChartProps) {
+  if (!data) return null;
   const chartData = [
-    { name: 'Accessible', value: data.available, color: '#0f766e' },
-    { name: 'Not Accessible', value: data.unavailable, color: '#dc2626' }
+    { name: 'Fully Accessible', value: data.full, color: '#1687c9' },
+    { name: 'Partially Accessible', value: data.partial, color: '#ee8323' },
+    { name: 'Not Accessible', value: data.none, color: '#ed3f96' }
   ];
 
   return (
@@ -35,4 +38,3 @@ export function DonutStatusChart({ data }: DonutStatusChartProps) {
     </div>
   );
 }
-

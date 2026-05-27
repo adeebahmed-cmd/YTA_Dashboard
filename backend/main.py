@@ -1,14 +1,39 @@
 ﻿from __future__ import annotations
 
+import threading
+import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import service
+from app.service import DATASET_PATH
 
-app = FastAPI(title='Accessibility Dashboard API', version='0.1.0')
+
+def _watch_csv(path: Path, interval: int = 3) -> None:
+    last_mtime = path.stat().st_mtime if path.exists() else None
+    while True:
+        time.sleep(interval)
+        try:
+            mtime = path.stat().st_mtime
+            if mtime != last_mtime:
+                last_mtime = mtime
+                service.refresh()
+        except FileNotFoundError:
+            pass
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    watcher = threading.Thread(target=_watch_csv, args=(DATASET_PATH,), daemon=True)
+    watcher.start()
+    yield
+
+
+app = FastAPI(title='Accessibility Dashboard API', version='0.1.0', lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -65,4 +90,14 @@ def row_detail(row_id: str):
 def refresh():
     service.refresh()
     return {'status': 'reloaded'}
+
+
+@app.post('/api/accessibility/upload')
+async def upload(file: UploadFile = File(...)):
+    if not file.filename or not file.filename.endswith('.csv'):
+        raise HTTPException(status_code=400, detail='Only CSV files are accepted')
+    contents = await file.read()
+    DATASET_PATH.write_bytes(contents)
+    service.refresh()
+    return {'status': 'uploaded'}
 

@@ -34,6 +34,28 @@ That starts:
 - FastAPI backend on `http://127.0.0.1:8010`
 - Next.js frontend on `http://localhost:3000`
 
+## Run with Docker
+
+Install Docker Desktop, then run this from the project root:
+
+```powershell
+docker compose up --build
+```
+
+Open:
+
+```text
+http://localhost:3000
+```
+
+To stop it, press `Ctrl+C` in the terminal. The active CSV is mounted from:
+
+```text
+backend/uploads/accessibility-data.csv
+```
+
+So replacing that file on the computer also updates the file used inside Docker.
+
 ## Individual scripts
 
 If you ever want to run them separately:

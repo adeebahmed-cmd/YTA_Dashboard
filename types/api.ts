@@ -1,5 +1,4 @@
-﻿import type { DatasetColumn } from '@/lib/dataset-schema';
-import type { JourneyStageScore, LocationScoreBreakdown } from '@/types/accessibility';
+﻿import type { JourneyStageScore, LocationScoreBreakdown } from '@/types/accessibility';
 
 export interface DashboardApiRow {
   rowId: string;
@@ -23,12 +22,22 @@ export interface DashboardMapPoint {
   latitude: number;
   longitude: number;
   score: number;
+  missingFeaturesCount: number;
   status: 'High' | 'Moderate' | 'Poor';
+}
+
+export interface SchemaCategory {
+  id: string;
+  title: string;
+  columns: string[];
+  icon: string;
+  accent: string;
+  narrative: string;
 }
 
 export interface DashboardDetail {
   rowId: string;
-  row: Record<DatasetColumn, string>;
+  row: Record<string, string>;
   score: LocationScoreBreakdown;
   journeyStages: JourneyStageScore[];
 }
@@ -36,14 +45,16 @@ export interface DashboardDetail {
 export interface DashboardResponse {
   metrics: {
     totalLocations: number;
+    totalAuditedLocations: number;
     overallScore: number;
     statesCovered: number;
     districtsCovered: number;
     bestType: string;
     weakestParameter: string;
-    accessibleVsNot: {
-      available: number;
-      unavailable: number;
+    locationCompliance: {
+      full: number;
+      partial: number;
+      none: number;
     };
   };
   options: {
@@ -58,6 +69,15 @@ export interface DashboardResponse {
     districtScores: Array<{ name: string; score: number; locations: number }>;
     locationTypeScores: Array<{ name: string; score: number; locations: number }>;
     parameterScores: Array<{ key: string; label: string; available: number; unavailable: number; totalAssessed: number; score: number }>;
+    entranceRampValues: {
+      total: number;
+      recorded: number;
+      missing: number;
+      accessible: number;
+      moderate: number;
+      notAccessible: number;
+      items: Array<{ label: string; count: number; percentage: number; tone: 'good' | 'warning' | 'poor' | 'muted' }>;
+    };
     comparisonData: Array<{ name: string; score: number; locations: number }>;
   };
   insights: string[];
@@ -82,5 +102,8 @@ export interface DashboardResponse {
   comparisonOptions: {
     states: string[];
     districts: string[];
+  };
+  schema: {
+    categories: SchemaCategory[];
   };
 }

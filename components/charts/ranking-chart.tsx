@@ -1,38 +1,58 @@
-﻿'use client';
-
-import { ResponsiveContainer, Tooltip, Treemap } from 'recharts';
+'use client';
 
 interface RankingChartProps {
-  locationTypes: Array<{ name: string; score: number }>;
+  locationTypes: Array<{ name: string; score: number; locations: number }>;
+  onSelectType?: (locationType: string) => void;
 }
 
-export function RankingChart({ locationTypes }: RankingChartProps) {
-  const topLocationTypes = locationTypes.slice(0, 5).map((item) => ({ ...item, size: item.score, group: 'Top location types' }));
-  const lowerLocationTypes = [...locationTypes].slice(-5).map((item) => ({ ...item, size: item.score, group: 'Lower location types' }));
-  const data = [...topLocationTypes, ...lowerLocationTypes];
+function scoreTier(score: number): { color: string; label: string } {
+  if (score >= 75) return { color: '#174a78', label: 'High' };
+  if (score >= 45) return { color: '#ee8323', label: 'Moderate' };
+  return { color: '#ed3f96', label: '' };
+}
+
+export function RankingChart({ locationTypes, onSelectType }: RankingChartProps) {
+  const sorted = [...locationTypes].sort((a, b) => b.score - a.score);
 
   return (
-    <div className="chart-wrap">
-      <ResponsiveContainer width="100%" height={320}>
-        <Treemap data={data} dataKey="size" stroke="#f8fafc" fill="#0f766e" content={<CustomizedContent />}>
-          <Tooltip />
-        </Treemap>
-      </ResponsiveContainer>
+    <div className="ranking-tile-wrap">
+      <p className="ranking-description">
+        Each score reflects the average share of assessed accessibility features recorded for that type of place. Lower scores point to where gaps are most severe. Click a tile to filter the dashboard.
+      </p>
+      <div className="ranking-tile-grid">
+        {sorted.map((item, index) => {
+          const tier = scoreTier(item.score);
+          return (
+            <div
+              key={item.name}
+              className={`ranking-tile${onSelectType ? ' ranking-tile-clickable' : ''}`}
+              style={{ borderLeftColor: tier.color } as React.CSSProperties}
+              onClick={() => onSelectType?.(item.name)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectType?.(item.name);
+                }
+              }}
+              tabIndex={onSelectType ? 0 : undefined}
+              role={onSelectType ? 'button' : undefined}
+              aria-label={onSelectType ? `Filter by ${item.name}` : undefined}
+            >
+              <span className="ranking-tile-rank">{index + 1}</span>
+              <div className="ranking-tile-body">
+                <strong className="ranking-tile-name">{item.name}</strong>
+                <span className="ranking-tile-count">
+                  {item.locations.toLocaleString()} location{item.locations !== 1 ? 's' : ''}
+                </span>
+              </div>
+              <div className="ranking-tile-score" style={{ color: tier.color }}>
+                <span className="ranking-tile-pct">{item.score}%</span>
+                {tier.label && <span className="ranking-tile-tier">{tier.label}</span>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
-  );
-}
-
-function CustomizedContent(props: any) {
-  const { x, y, width, height, name, score, group } = props;
-  if (width < 60 || height < 48) {
-    return null;
-  }
-
-  return (
-    <g>
-      <rect x={x} y={y} width={width} height={height} rx={16} fill={group === 'Top location types' ? '#123b64' : '#7f1d1d'} />
-      <text x={x + 12} y={y + 24} fill="#fff" fontSize={13}>{name}</text>
-      <text x={x + 12} y={y + 44} fill="#e5eef7" fontSize={12}>{score}%</text>
-    </g>
   );
 }

@@ -12,38 +12,32 @@ export const metadataColumns = [
 ] as const;
 
 export const approachColumns = [
-  'Approach Signage Status',
-  'Approach Tactile paths Status'
+  'Approach Signage Availability',
+  'Approach Tactile Path Availability'
 ] as const;
 
 export const entranceColumns = [
-  'Entrance Ramp Value',
-  'Entrance Signage Status',
-  'Entrance Lift Status',
-  'Entrance Ramp Status',
-  'Entrance Stairs Status',
-  'Entrance Tactile paths Status',
-  'Entrance Wheelchair availability Status'
+  'Entrance Signage Availability',
+  'Entrance Tactile paths Availability',
+  'Entrance Wheelchair Availability'
 ] as const;
 
 export const internalRoutesColumns = [
-  'Internal Routes Signage Status',
-  'Internal Routes Stairs Status',
-  'Internal Routes Tactile paths Status'
+  'Internal Routes Signage Availability',
+  'Internal Route Stair Handrail Availability',
+  'Internal Routes Tactile paths Availability'
 ] as const;
 
 export const parkingColumns = [
-  'Parking Signage Status',
-  'Parking Parking space Status',
-  'Parking Tactile paths Status'
+  'Parking Signage Availability',
+  'Accessible Parking space Availability',
+  'Parking Tactile paths Availability'
 ] as const;
 
 export const toiletColumns = [
-  'Toilet Accessibility Status',
-  'Toilet Signage Status',
-  'Toilet Tactile paths Status',
-  'Toilet Type Status',
-  'Toilet sink height Status'
+  'Accessible Toilet Availability',
+  'Toilet Signage Availability',
+  'Toilet Tactile Path Availability'
 ] as const;
 
 export const accessibilityColumns = [

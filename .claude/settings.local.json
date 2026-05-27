@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Path \"C:\\\\Users\\\\Admin\\\\Desktop\\\\YTA-Dashboard\\\\YTA-Dashboard\" -Recurse -Force)",
+      "Bash(Select-Object FullName)",
+      "PowerShell($content = Get-Content \"C:\\\\Users\\\\Admin\\\\Desktop\\\\YTA-Dashboard\\\\YTA-Dashboard\\\\app\\\\globals.css\"; $lines = @\\(134, 205, 413, 442, 564, 653, 761, 786, 837, 886, 934\\); foreach \\($lineNum in $lines\\) { Write-Output \"Line $lineNum : $\\($content[$lineNum - 1]\\)\" })",
+      "PowerShell($content = Get-Content \"C:\\\\Users\\\\Admin\\\\Desktop\\\\YTA-Dashboard\\\\YTA-Dashboard\\\\app\\\\globals.css\"; $lines = @\\(134, 205, 413, 442, 564, 653, 761, 786, 837, 886, 934\\); foreach \\($lineNum in $lines\\) { $start = [Math]::Max\\(0, $lineNum - 5\\); $end = [Math]::Min\\($content.Count - 1, $lineNum\\); $context = $content[$start..$end]; Write-Output \"--- Context around line $lineNum ---\"; $context | ForEach-Object { Write-Output $_ }; Write-Output \"\" })",
+      "Bash(npm run *)",
+      "PowerShell(Get-NetTCPConnection *)"
+    ]
+  }
+}

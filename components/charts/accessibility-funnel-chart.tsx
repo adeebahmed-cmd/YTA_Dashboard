@@ -28,8 +28,8 @@ export function AccessibilityFunnelChart({ data }: AccessibilityFunnelChartProps
               return `${item.label} · Assessed ${item.assessed} · Accessible ${item.accessible} · Not accessible ${item.notAccessible}`;
             }}
           />
-          <Funnel dataKey="value" data={chartData} isAnimationActive fill="#0a9396">
-            <LabelList position="right" fill="#001219" stroke="none" dataKey="label" />
+          <Funnel dataKey="value" data={chartData} isAnimationActive fill="#1687c9">
+            <LabelList position="right" fill="#1a1026" stroke="none" dataKey="label" />
           </Funnel>
         </FunnelChart>
       </ResponsiveContainer>

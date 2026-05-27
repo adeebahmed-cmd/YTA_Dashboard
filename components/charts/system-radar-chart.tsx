@@ -33,9 +33,9 @@ interface SystemRadarChartProps {
 }
 
 const seriesColors = [
-  { stroke: '#0a9396', fill: 'rgba(10, 147, 150, 0.2)' },
-  { stroke: '#ca6702', fill: 'rgba(202, 103, 2, 0.18)' },
-  { stroke: '#9b2226', fill: 'rgba(155, 34, 38, 0.14)' }
+  { stroke: '#1687c9', fill: 'rgba(22, 135, 201, 0.2)' },
+  { stroke: '#ee8323', fill: 'rgba(238, 131, 35, 0.18)' },
+  { stroke: '#ed3f96', fill: 'rgba(237, 63, 150, 0.14)' }
 ] as const;
 
 export function SystemRadarChart({ categories, comparison, activeCategory, onSelectCategory }: SystemRadarChartProps) {
@@ -82,7 +82,7 @@ export function SystemRadarChart({ categories, comparison, activeCategory, onSel
 
       <ResponsiveContainer width="100%" height={420}>
         <RadarChart data={data} outerRadius="68%">
-          <PolarGrid stroke="#b8cfc8" />
+          <PolarGrid stroke="#d7eafa" />
           <PolarAngleAxis
             dataKey="category"
             tick={({ payload, x, y, textAnchor }) => (
@@ -90,9 +90,9 @@ export function SystemRadarChart({ categories, comparison, activeCategory, onSel
                 x={x}
                 y={y}
                 textAnchor={textAnchor}
-                fill={activeCategory === null || payload.value === activeCategory ? '#001219' : '#67858a'}
+                fill={activeCategory === null || payload.value === activeCategory ? '#1a1026' : '#8f4197'}
                 fontSize={12}
-                fontWeight={activeCategory === payload.value ? 700 : 500}
+                fontWeight={400}
                 style={{ cursor: 'pointer' }}
                 onClick={() => onSelectCategory(activeCategory === payload.value ? null : payload.value)}
               >
@@ -110,7 +110,7 @@ export function SystemRadarChart({ categories, comparison, activeCategory, onSel
               if (!item) return label;
               return `${label} · Assessed ${item.assessed} · Accessible ${item.accessible} · Not accessible ${item.notAccessible}`;
             }}
-            contentStyle={{ borderRadius: 18, border: '1px solid rgba(0, 95, 115, 0.18)', background: '#fffaf0' }}
+            contentStyle={{ borderRadius: 18, border: '1px solid rgba(22, 135, 201, 0.18)', background: '#ffffff' }}
           />
           <Radar name="Current selection" dataKey="current" stroke={seriesColors[0].stroke} fill={seriesColors[0].fill} fillOpacity={1} />
           {comparisonMaps.map((series, index) => (

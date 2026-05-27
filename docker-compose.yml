@@ -1,0 +1,11 @@
+services:
+  yta-dashboard:
+    build: .
+    image: yta-accessibility-dashboard:latest
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./backend/uploads:/app/backend/uploads
+    environment:
+      BACKEND_API_BASE_URL: http://127.0.0.1:8010
+    restart: unless-stopped

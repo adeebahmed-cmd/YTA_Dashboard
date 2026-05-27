@@ -17,7 +17,7 @@ export function GapPriorityChart({ data, onSelectCategory }: GapPriorityChartPro
     <div className="chart-wrap">
       <ResponsiveContainer width="100%" height={320}>
         <BarChart data={data} layout="vertical" margin={{ top: 12, right: 10, left: 20, bottom: 12 }}>
-          <CartesianGrid horizontal={false} stroke="#d9e6e2" />
+          <CartesianGrid horizontal={false} stroke="#d7eafa" />
           <XAxis type="number" tickLine={false} axisLine={false} domain={[0, 100]} />
           <YAxis type="category" dataKey="category" width={110} tickLine={false} axisLine={false} />
           <Tooltip
@@ -27,7 +27,7 @@ export function GapPriorityChart({ data, onSelectCategory }: GapPriorityChartPro
               return `${label}${item ? ` · ${item.notAccessible} issues across ${item.assessed} assessed values` : ''}`;
             }}
           />
-          <Bar dataKey="notAccessiblePercent" fill="#ae2012" radius={[0, 10, 10, 0]} onClick={(payload) => onSelectCategory(payload.category)} />
+          <Bar dataKey="notAccessiblePercent" fill="#ed3f96" radius={[0, 10, 10, 0]} onClick={(payload) => onSelectCategory(payload.category)} />
         </BarChart>
       </ResponsiveContainer>
     </div>

@@ -8,19 +8,48 @@ interface FilterBarProps {
   filters: DashboardFilters;
   states: string[];
   districts: string[];
-  cities: string[];
   locationTypes: string[];
   couponCodes: string[];
   onChange: Dispatch<SetStateAction<DashboardFilters>>;
+  onClear: () => void;
 }
 
-export function FilterBar({ filters, states, districts, cities, locationTypes, couponCodes, onChange }: FilterBarProps) {
+function getActiveFilters(filters: DashboardFilters) {
+  return [
+    filters.state !== 'all' ? `State: ${filters.state}` : null,
+    filters.district !== 'all' ? `District: ${filters.district}` : null,
+    filters.locationType !== 'all' ? `Type: ${filters.locationType}` : null,
+    filters.couponCode.trim() ? `Coupon: ${filters.couponCode}` : null,
+  ].filter((item): item is string => Boolean(item));
+}
+
+export function FilterBar({ filters, states, districts, locationTypes, couponCodes, onChange, onClear }: FilterBarProps) {
+  const activeFilters = getActiveFilters(filters);
+
   return (
     <section className="filter-bar panel" aria-label="Dashboard filters">
-      <div className="filter-grid filter-grid-5">
+      <div className="filter-status-row">
+        <div>
+          <span className="filter-status-label">Viewing</span>
+          <div className="filter-chip-row" aria-label="Active filters">
+            {activeFilters.length > 0 ? (
+              activeFilters.map((filter) => <span key={filter} className="filter-chip">{filter}</span>)
+            ) : (
+              <span className="filter-chip">Full dataset</span>
+            )}
+          </div>
+        </div>
+        {activeFilters.length > 0 && (
+          <button type="button" className="clear-filters-button" onClick={onClear}>
+            Clear all
+          </button>
+        )}
+      </div>
+
+      <div className="filter-grid filter-grid-4">
         <label>
           <span>State</span>
-          <select value={filters.state} onChange={(event) => onChange((current) => ({ ...current, state: event.target.value, district: 'all', city: 'all', couponCode: '' }))}>
+          <select value={filters.state} onChange={(event) => onChange((current) => ({ ...current, state: event.target.value, district: 'all', couponCode: '' }))}>
             <option value="all">All states</option>
             {states.map((state) => (
               <option key={state} value={state}>{state}</option>
@@ -30,20 +59,10 @@ export function FilterBar({ filters, states, districts, cities, locationTypes, c
 
         <label>
           <span>District</span>
-          <select value={filters.district} onChange={(event) => onChange((current) => ({ ...current, district: event.target.value, city: 'all', couponCode: '' }))}>
+          <select value={filters.district} onChange={(event) => onChange((current) => ({ ...current, district: event.target.value, couponCode: '' }))}>
             <option value="all">All districts</option>
             {districts.map((district) => (
               <option key={district} value={district}>{district}</option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          <span>City</span>
-          <select value={filters.city} onChange={(event) => onChange((current) => ({ ...current, city: event.target.value, couponCode: '' }))}>
-            <option value="all">All cities</option>
-            {cities.map((city) => (
-              <option key={city} value={city}>{city}</option>
             ))}
           </select>
         </label>

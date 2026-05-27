@@ -17,7 +17,7 @@ export function CategoryBreakdownChart({ data, onSelectCategory }: CategoryBreak
     <div className="chart-wrap">
       <ResponsiveContainer width="100%" height={320}>
         <BarChart data={data} margin={{ top: 12, right: 10, left: -18, bottom: 12 }}>
-          <CartesianGrid vertical={false} stroke="#d9e6e2" />
+          <CartesianGrid vertical={false} stroke="#d7eafa" />
           <XAxis dataKey="category" tickLine={false} axisLine={false} interval={0} />
           <YAxis tickLine={false} axisLine={false} />
           <Tooltip
@@ -28,8 +28,8 @@ export function CategoryBreakdownChart({ data, onSelectCategory }: CategoryBreak
             }}
           />
           <Legend />
-          <Bar dataKey="accessible" stackId="availability" fill="#0a9396" radius={[8, 8, 0, 0]} onClick={(payload) => onSelectCategory(payload.category)} />
-          <Bar dataKey="notAccessible" stackId="availability" fill="#9b2226" radius={[8, 8, 0, 0]} onClick={(payload) => onSelectCategory(payload.category)} />
+          <Bar dataKey="accessible" stackId="availability" fill="#1687c9" radius={[8, 8, 0, 0]} onClick={(payload) => onSelectCategory(payload.category)} />
+          <Bar dataKey="notAccessible" stackId="availability" fill="#ed3f96" radius={[8, 8, 0, 0]} onClick={(payload) => onSelectCategory(payload.category)} />
         </BarChart>
       </ResponsiveContainer>
     </div>

@@ -6,28 +6,50 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .schema import ACCESSIBILITY_COLUMNS, DATASET_COLUMNS, JOURNEY_STAGES, SYSTEM_CATEGORIES
+from .schema import METADATA_COLUMNS, derive_schema
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 DATASET_PATH = BASE_DIR / 'uploads' / 'accessibility-data.csv'
 NEGATIVE_PATTERNS = ('not accessible', 'not available', 'not detected', 'absent', 'handrail not available')
 POSITIVE_PATTERNS = ('accessible', 'available', 'yes', 'present', 'detected', 'handrail available')
 IGNORED_PATTERNS = ('not assessed', 'data not captured', 'no angle captured', 'null', 'undefined')
-MAP_LIMIT = 1500
 
 
 class AccessibilityService:
     def __init__(self) -> None:
         self.dataset_path = DATASET_PATH
         self.dataframe = self._load_dataframe()
+        self._derive_schema()
         self.class_columns = self._build_class_columns()
         self._precompute_scores()
 
     def _load_dataframe(self) -> pd.DataFrame:
-        frame = pd.read_csv(self.dataset_path, dtype=str).fillna('')
-        frame = frame.reindex(columns=DATASET_COLUMNS, fill_value='')
+        try:
+            frame = pd.read_csv(self.dataset_path, dtype=str).fillna('')
+        except UnicodeDecodeError:
+            frame = pd.read_csv(self.dataset_path, dtype=str, encoding='latin1').fillna('')
+        # Strip whitespace from column names
+        frame.columns = [c.strip() for c in frame.columns]
+        # Ensure metadata columns exist
+        for col in METADATA_COLUMNS:
+            if col not in frame.columns:
+                frame[col] = ''
         frame.insert(0, 'row_id', frame.index.astype(str))
         return frame
+
+    def _derive_schema(self) -> None:
+        csv_cols = [c for c in self.dataframe.columns if c != 'row_id']
+        schema = derive_schema(csv_cols)
+        self.accessibility_columns: list[str] = schema['accessibility_columns']
+        self.system_categories: dict[str, list[str]] = schema['system_categories']
+        self.journey_stages: dict[str, dict] = schema['journey_stages']
+        self.schema_categories: list[dict] = schema['schema_categories']
+
+    def _find_col(self, category: str, keyword: str) -> str | None:
+        return next(
+            (c for c in self.system_categories.get(category, []) if keyword in c.lower()),
+            None
+        )
 
     def _classify_series(self, series: pd.Series) -> pd.Series:
         normalized = series.astype(str).str.strip().str.lower()
@@ -50,10 +72,12 @@ class AccessibilityService:
 
     def _build_class_columns(self) -> dict[str, str]:
         class_columns: dict[str, str] = {}
-        for index, column in enumerate(ACCESSIBILITY_COLUMNS):
-            class_column = f'_cls_{index}'
-            self.dataframe[class_column] = self._classify_series(self.dataframe[column])
-            class_columns[column] = class_column
+        for index, column in enumerate(self.accessibility_columns):
+            if column not in self.dataframe.columns:
+                self.dataframe[column] = ''
+            class_col = f'_cls_{index}'
+            self.dataframe[class_col] = self._classify_series(self.dataframe[column])
+            class_columns[column] = class_col
         return class_columns
 
     def _category_column_id(self, category_name: str, suffix: str) -> str:
@@ -73,33 +97,31 @@ class AccessibilityService:
         self.dataframe['Latitude_num'] = pd.to_numeric(self.dataframe['Latitude'], errors='coerce')
         self.dataframe['Longitude_num'] = pd.to_numeric(self.dataframe['Longitude'], errors='coerce')
 
-        for category_name, columns in SYSTEM_CATEGORIES.items():
-            stage_frame = self.dataframe[[self.class_columns[column] for column in columns]]
-            positive_stage = (stage_frame == 1).sum(axis=1)
-            negative_stage = (stage_frame == -1).sum(axis=1)
-            assessed_stage = (stage_frame != 0).sum(axis=1)
-            self.dataframe[self._category_column_id(category_name, 'positive')] = positive_stage
-            self.dataframe[self._category_column_id(category_name, 'negative')] = negative_stage
-            self.dataframe[self._category_column_id(category_name, 'assessed')] = assessed_stage
+        for category_name, columns in self.system_categories.items():
+            stage_frame = self.dataframe[[self.class_columns[c] for c in columns]]
+            pos = (stage_frame == 1).sum(axis=1)
+            neg = (stage_frame == -1).sum(axis=1)
+            asm = (stage_frame != 0).sum(axis=1)
+            self.dataframe[self._category_column_id(category_name, 'positive')] = pos
+            self.dataframe[self._category_column_id(category_name, 'negative')] = neg
+            self.dataframe[self._category_column_id(category_name, 'assessed')] = asm
             self.dataframe[self._category_column_id(category_name, 'score')] = np.where(
-                assessed_stage > 0,
-                np.round((positive_stage / assessed_stage) * 100, 1),
-                0.0
+                asm > 0, np.round((pos / asm) * 100, 1), 0.0
             )
             self.dataframe[self._category_column_id(category_name, 'status')] = self.dataframe[
                 self._category_column_id(category_name, 'score')
             ].apply(self._status_label)
 
-        for stage_id, stage in JOURNEY_STAGES.items():
-            stage_columns = [self.class_columns[column] for column in stage['columns']]
-            stage_frame = self.dataframe[stage_columns]
-            positive_stage = (stage_frame == 1).sum(axis=1)
-            negative_stage = (stage_frame == -1).sum(axis=1)
-            assessed_stage = (stage_frame != 0).sum(axis=1)
-            self.dataframe[f'{stage_id}_positive'] = positive_stage
-            self.dataframe[f'{stage_id}_negative'] = negative_stage
-            self.dataframe[f'{stage_id}_assessed'] = assessed_stage
-            self.dataframe[f'{stage_id}_score'] = np.where(assessed_stage > 0, np.round((positive_stage / assessed_stage) * 100, 1), 0.0)
+        for stage_id, stage in self.journey_stages.items():
+            stage_cols = [self.class_columns[c] for c in stage['columns']]
+            stage_frame = self.dataframe[stage_cols]
+            pos = (stage_frame == 1).sum(axis=1)
+            neg = (stage_frame == -1).sum(axis=1)
+            asm = (stage_frame != 0).sum(axis=1)
+            self.dataframe[f'{stage_id}_positive'] = pos
+            self.dataframe[f'{stage_id}_negative'] = neg
+            self.dataframe[f'{stage_id}_assessed'] = asm
+            self.dataframe[f'{stage_id}_score'] = np.where(asm > 0, np.round((pos / asm) * 100, 1), 0.0)
             self.dataframe[f'{stage_id}_status'] = self.dataframe[f'{stage_id}_score'].apply(self._status_label)
 
     def _status_label(self, score: float) -> str:
@@ -147,10 +169,10 @@ class AccessibilityService:
 
     def _parameter_availability(self, frame: pd.DataFrame) -> list[dict[str, Any]]:
         results: list[dict[str, Any]] = []
-        for column in ACCESSIBILITY_COLUMNS:
-            class_column = self.class_columns[column]
-            available = int((frame[class_column] == 1).sum())
-            unavailable = int((frame[class_column] == -1).sum())
+        for column in self.accessibility_columns:
+            class_col = self.class_columns[column]
+            available = int((frame[class_col] == 1).sum())
+            unavailable = int((frame[class_col] == -1).sum())
             total_assessed = available + unavailable
             score = round((available / total_assessed) * 100, 1) if total_assessed else 0.0
             results.append({
@@ -163,9 +185,74 @@ class AccessibilityService:
             })
         return results
 
+    def _entrance_ramp_values(self, frame: pd.DataFrame) -> dict[str, Any]:
+        column = 'Entrance Ramp Value'
+        total = int(len(frame))
+        if column not in frame.columns or frame.empty:
+            return {
+                'total': total,
+                'recorded': 0,
+                'missing': total,
+                'accessible': 0,
+                'moderate': 0,
+                'notAccessible': 0,
+                'items': []
+            }
+
+        normalized = frame[column].astype(str).str.strip()
+        lower = normalized.str.lower()
+        missing_mask = normalized.eq('')
+        moderate_mask = lower.str.contains('moderately accessible', regex=False)
+        not_accessible_mask = lower.str.contains('not accessible', regex=False)
+        accessible_mask = (
+            lower.str.contains('accessible', regex=False)
+            & ~moderate_mask
+            & ~not_accessible_mask
+        )
+        other_mask = ~(missing_mask | accessible_mask | moderate_mask | not_accessible_mask)
+
+        items = [
+            {
+                'label': 'Gentle Ramp',
+                'count': int(accessible_mask.sum()),
+                'tone': 'good'
+            },
+            {
+                'label': 'Moderately Steep Ramp',
+                'count': int(moderate_mask.sum()),
+                'tone': 'warning'
+            },
+            {
+                'label': 'Ramp Too Steep',
+                'count': int(not_accessible_mask.sum()),
+                'tone': 'poor'
+            },
+            {
+                'label': 'No ramp value recorded',
+                'count': int(missing_mask.sum()),
+                'tone': 'muted'
+            }
+        ]
+        other_count = int(other_mask.sum())
+        if other_count:
+            items.append({'label': 'Other ramp value', 'count': other_count, 'tone': 'muted'})
+
+        for item in items:
+            item['percentage'] = round((item['count'] / total) * 100, 1) if total else 0.0
+
+        return {
+            'total': total,
+            'recorded': int((~missing_mask).sum()),
+            'missing': int(missing_mask.sum()),
+            'accessible': int(accessible_mask.sum()),
+            'moderate': int(moderate_mask.sum()),
+            'notAccessible': int(not_accessible_mask.sum()),
+            'items': items
+        }
+
     def _category_scores(self, frame: pd.DataFrame) -> list[dict[str, Any]]:
         results: list[dict[str, Any]] = []
-        for category_name in SYSTEM_CATEGORIES:
+        for category_name in self.system_categories:
             available = int(frame[self._category_column_id(category_name, 'positive')].sum())
             unavailable = int(frame[self._category_column_id(category_name, 'negative')].sum())
             assessed = int(frame[self._category_column_id(category_name, 'assessed')].sum())
@@ -180,16 +267,13 @@ class AccessibilityService:
             })
         return results
 
-    def _category_scores_for_subset(self, frame: pd.DataFrame) -> list[dict[str, Any]]:
-        return self._category_scores(frame)
-
     def _radar_comparison(self, comparison_field: str, first: str | None, second: str | None) -> list[dict[str, Any]]:
         series: list[dict[str, Any]] = []
         for label, value in [('first', first), ('second', second)]:
             if not value:
                 continue
             subset = self.dataframe[self.dataframe[comparison_field] == value]
-            category_scores = self._category_scores_for_subset(subset)
+            category_scores = self._category_scores(subset)
             if not category_scores:
                 continue
             series.append({
@@ -201,7 +285,7 @@ class AccessibilityService:
 
     def _funnel_data(self, frame: pd.DataFrame) -> list[dict[str, Any]]:
         stages: list[dict[str, Any]] = []
-        for stage_id, stage in JOURNEY_STAGES.items():
+        for stage_id, stage in self.journey_stages.items():
             available = int(frame[f'{stage_id}_positive'].sum())
             unavailable = int(frame[f'{stage_id}_negative'].sum())
             assessed = int(frame[f'{stage_id}_assessed'].sum())
@@ -220,45 +304,49 @@ class AccessibilityService:
         if frame.empty:
             return []
 
-        entrance_accessible = frame[self._category_column_id('Entrance', 'score')] >= 50
-        toilets_not_accessible = (
-            frame[self._category_column_id('Toilets', 'negative')] > 0
-        ) & (frame[self._category_column_id('Toilets', 'assessed')] > 0)
+        patterns: list[tuple[str, Any]] = []
 
-        parking_exists = frame[self.class_columns['Parking Parking space Status']] == 1
-        parking_no_tactile = frame[self.class_columns['Parking Tactile paths Status']] == -1
+        entrance_col_id = self._category_column_id('Entrance', 'score')
+        toilet_neg_col_id = self._category_column_id('Toilet', 'negative')
+        toilet_asm_col_id = self._category_column_id('Toilet', 'assessed')
+        approach_col_id = self._category_column_id('Approach', 'score')
+        entrance_neg_col_id = self._category_column_id('Entrance', 'negative')
+        entrance_asm_col_id = self._category_column_id('Entrance', 'assessed')
+        internal_col_id = self._category_column_id('Internal Routes', 'score')
 
-        approach_accessible = frame[self._category_column_id('Approach', 'score')] >= 50
-        entrance_not_accessible = (
-            frame[self._category_column_id('Entrance', 'negative')] > 0
-        ) & (frame[self._category_column_id('Entrance', 'assessed')] > 0)
+        if entrance_col_id in frame.columns and toilet_neg_col_id in frame.columns:
+            entrance_accessible = frame[entrance_col_id] >= 50
+            toilets_not_accessible = (frame[toilet_neg_col_id] > 0) & (frame[toilet_asm_col_id] > 0)
+            patterns.append(('Entrance accessible but toilets are not', entrance_accessible & toilets_not_accessible))
 
-        internal_routes_accessible = frame[self._category_column_id('Internal Routes', 'score')] >= 50
-        toilets_gap = toilets_not_accessible
+        parking_space_col = self._find_col('Parking', 'space') or self._find_col('Parking', 'parking')
+        parking_tactile_col = self._find_col('Parking', 'tactile')
+        if parking_space_col and parking_tactile_col:
+            parking_exists = frame[self.class_columns[parking_space_col]] == 1
+            parking_no_tactile = frame[self.class_columns[parking_tactile_col]] == -1
+            patterns.append(('Parking space exists but no tactile paths', parking_exists & parking_no_tactile))
 
-        patterns = [
-            ('Entrance accessible but toilets are not', entrance_accessible & toilets_not_accessible),
-            ('Parking space exists but no tactile paths', parking_exists & parking_no_tactile),
-            ('Approach is accessible but entrance breaks down', approach_accessible & entrance_not_accessible),
-            ('Internal routes work better than toilets', internal_routes_accessible & toilets_gap)
-        ]
+        if approach_col_id in frame.columns and entrance_neg_col_id in frame.columns:
+            approach_accessible = frame[approach_col_id] >= 50
+            entrance_not_accessible = (frame[entrance_neg_col_id] > 0) & (frame[entrance_asm_col_id] > 0)
+            patterns.append(('Approach is accessible but entrance breaks down', approach_accessible & entrance_not_accessible))
+
+        if internal_col_id in frame.columns and toilet_neg_col_id in frame.columns:
+            internal_accessible = frame[internal_col_id] >= 50
+            patterns.append(('Internal routes work better than toilets', internal_accessible & toilets_not_accessible))
 
         total_locations = len(frame)
         results = []
         for label, mask in patterns:
             count = int(mask.sum())
             percentage = round((count / total_locations) * 100, 1) if total_locations else 0.0
-            results.append({
-                'label': label,
-                'count': count,
-                'percentage': percentage
-            })
+            results.append({'label': label, 'count': count, 'percentage': percentage})
         results.sort(key=lambda item: item['count'], reverse=True)
         return results
 
     def _journey_for_row(self, row: pd.Series) -> list[dict[str, Any]]:
         stages: list[dict[str, Any]] = []
-        for stage_id, stage in JOURNEY_STAGES.items():
+        for stage_id, stage in self.journey_stages.items():
             score = float(row[f'{stage_id}_score'])
             stages.append({
                 'id': stage_id,
@@ -273,12 +361,10 @@ class AccessibilityService:
         return stages
 
     def _missing_features_for_columns(self, row: pd.Series, columns: list[str]) -> list[str]:
-        missing: list[str] = []
-        for column in columns:
-            class_column = self.class_columns[column]
-            if int(row[class_column]) == -1:
-                missing.append(column)
-        return missing
+        return [col for col in columns if col in self.class_columns and int(row[self.class_columns[col]]) == -1]
+
+    def _present_features_for_columns(self, row: pd.Series, columns: list[str]) -> list[str]:
+        return [col for col in columns if col in self.class_columns and int(row[self.class_columns[col]]) == 1]
 
     def _table_rows(self, frame: pd.DataFrame, page: int, page_size: int) -> dict[str, Any]:
         total_rows = int(len(frame))
@@ -297,7 +383,7 @@ class AccessibilityService:
                 'locationType': row['Location Type'],
                 'overallScore': float(row['overall_score']),
                 'status': row['overall_status'],
-                'missingFeatures': self._missing_features_for_columns(row, ACCESSIBILITY_COLUMNS)[:6]
+                'missingFeatures': self._missing_features_for_columns(row, self.accessibility_columns)[:6]
             })
         return {
             'rows': rows,
@@ -309,9 +395,8 @@ class AccessibilityService:
 
     def _map_points(self, frame: pd.DataFrame) -> dict[str, Any]:
         mappable = frame.dropna(subset=['Latitude_num', 'Longitude_num'])
-        visible = mappable.head(MAP_LIMIT)
         points = []
-        for _, row in visible.iterrows():
+        for _, row in mappable.iterrows():
             points.append({
                 'rowId': row['row_id'],
                 'couponCode': row['Coupon Code'],
@@ -322,12 +407,13 @@ class AccessibilityService:
                 'latitude': float(row['Latitude_num']),
                 'longitude': float(row['Longitude_num']),
                 'score': float(row['overall_score']),
+                'missingFeaturesCount': len(self._missing_features_for_columns(row, self.accessibility_columns)),
                 'status': row['overall_status']
             })
         return {
             'points': points,
             'totalMappable': int(len(mappable)),
-            'visibleCount': int(len(visible))
+            'visibleCount': int(len(points))
         }
 
     def _filter_options(
@@ -337,17 +423,17 @@ class AccessibilityService:
         city: str | None,
         location_type: str | None
     ) -> dict[str, list[str]]:
-        states = sorted(value for value in self.dataframe['State'].dropna().unique().tolist() if value)
+        states = sorted(v for v in self.dataframe['State'].dropna().unique() if v)
         district_source = self._apply_filters(self.dataframe, state, None, None, None, None)
         city_source = self._apply_filters(self.dataframe, state, district, None, None, None)
         location_type_source = self._apply_filters(self.dataframe, state, district, city, None, None)
         coupon_code_source = self._apply_filters(self.dataframe, state, district, city, location_type, None)
         return {
             'states': states,
-            'districts': sorted(value for value in district_source['District'].dropna().unique().tolist() if value),
-            'cities': sorted(value for value in city_source['City'].dropna().unique().tolist() if value),
-            'locationTypes': sorted(value for value in location_type_source['Location Type'].dropna().unique().tolist() if value),
-            'couponCodes': sorted(value for value in coupon_code_source['Coupon Code'].dropna().unique().tolist() if value)
+            'districts': sorted(v for v in district_source['District'].dropna().unique() if v),
+            'cities': sorted(v for v in city_source['City'].dropna().unique() if v),
+            'locationTypes': sorted(v for v in location_type_source['Location Type'].dropna().unique() if v),
+            'couponCodes': sorted(v for v in coupon_code_source['Coupon Code'].dropna().unique() if v)
         }
 
     def _comparison_data(self, field: str, first: str | None, second: str | None) -> list[dict[str, Any]]:
@@ -383,10 +469,13 @@ class AccessibilityService:
             lowest = location_type_scores[-1]
             insights.append(f"{lowest['name']} trails {highest['name']} by {highest['score'] - lowest['score']:.1f} points.")
 
-        ramp = next((item for item in parameter_scores if item['key'] == 'Entrance Ramp Status'), None)
-        toilet = next((item for item in parameter_scores if item['key'] == 'Toilet Accessibility Status'), None)
-        if ramp and toilet and ramp['score'] > toilet['score']:
-            insights.append('Entrance ramp access is stronger than toilet accessibility in this filtered selection.')
+        ramp_col = self._find_col('Entrance', 'ramp')
+        toilet_cols = self.system_categories.get('Toilet', [])
+        if ramp_col and toilet_cols:
+            ramp = next((item for item in parameter_scores if item['key'] == ramp_col), None)
+            toilet = next((item for item in parameter_scores if item['key'] == toilet_cols[0]), None)
+            if ramp and toilet and ramp['score'] > toilet['score']:
+                insights.append('Entrance ramp access is stronger than toilet accessibility in this filtered selection.')
 
         if comparison_value:
             overall = float(frame['overall_score'].mean())
@@ -414,11 +503,7 @@ class AccessibilityService:
     ) -> dict[str, Any]:
         filtered = self._apply_filters(self.dataframe, state, district, city, location_type, coupon_code)
         options = self._filter_options(state, district, city, location_type)
-        comparison_field_map = {
-            'State': 'State',
-            'District': 'District'
-        }
-        comparison_field = comparison_field_map.get(comparison_mode, 'State')
+        comparison_field = 'District' if comparison_mode == 'District' else 'State'
 
         selected_row = None
         if selected_row_id:
@@ -432,20 +517,20 @@ class AccessibilityService:
         least_parameter = min((item for item in parameter_scores if item['totalAssessed'] > 0), key=lambda item: item['score'], default=None)
         location_type_scores = self._group_scores(filtered, 'Location Type')
         best_type = location_type_scores[0] if location_type_scores else None
-        positive_total = int((filtered[list(self.class_columns.values())] == 1).sum().sum())
-        negative_total = int((filtered[list(self.class_columns.values())] == -1).sum().sum())
+        full_count = int((filtered['overall_score'] >= 80).sum())
+        partial_count = int(((filtered['overall_score'] >= 20) & (filtered['overall_score'] < 80)).sum())
+        none_count = int((filtered['overall_score'] < 20).sum())
+
         return {
             'metrics': {
                 'totalLocations': int(len(filtered)),
+                'totalAuditedLocations': int(len(self.dataframe)),
                 'overallScore': round(float(filtered['overall_score'].mean()), 1) if not filtered.empty else 0.0,
                 'statesCovered': int(filtered['State'].replace('', np.nan).dropna().nunique()),
                 'districtsCovered': int(filtered['District'].replace('', np.nan).dropna().nunique()),
                 'bestType': best_type['name'] if best_type else 'No data',
                 'weakestParameter': least_parameter['label'] if least_parameter else 'No data',
-                'accessibleVsNot': {
-                    'available': positive_total,
-                    'unavailable': negative_total
-                }
+                'locationCompliance': {'full': full_count, 'partial': partial_count, 'none': none_count}
             },
             'options': options,
             'charts': {
@@ -453,6 +538,7 @@ class AccessibilityService:
                 'districtScores': self._group_scores(filtered, 'District'),
                 'locationTypeScores': location_type_scores,
                 'parameterScores': parameter_scores,
+                'entranceRampValues': self._entrance_ramp_values(filtered),
                 'comparisonData': self._comparison_data(comparison_field, comparison_a, comparison_b)
             },
             'insights': self._insights(filtered, comparison_field, comparison_a),
@@ -465,9 +551,10 @@ class AccessibilityService:
             },
             'selectedRowId': selected_row['row_id'] if selected_row is not None else None,
             'comparisonOptions': {
-                'states': sorted(value for value in self.dataframe['State'].dropna().unique().tolist() if value),
-                'districts': sorted(value for value in self.dataframe['District'].dropna().unique().tolist() if value)
-            }
+                'states': sorted(v for v in self.dataframe['State'].dropna().unique() if v),
+                'districts': sorted(v for v in self.dataframe['District'].dropna().unique() if v)
+            },
+            'schema': {'categories': self.schema_categories}
         }
 
     def detail_payload(self, row_id: str) -> dict[str, Any] | None:
@@ -475,15 +562,30 @@ class AccessibilityService:
         if matches.empty:
             return None
         row = matches.iloc[0]
+        csv_columns = [c for c in self.dataframe.columns if not c.startswith('_cls_') and c not in (
+            'row_id', 'overall_positive', 'overall_negative', 'overall_assessed',
+            'overall_score', 'overall_status', 'Latitude_num', 'Longitude_num'
+        ) and not c.startswith('category_') and not any(
+            row[c] == row[f'{s}_score'] for s in self.journey_stages
+            if f'{s}_score' in self.dataframe.columns
+        )]
+        # Simpler: return all original CSV columns
+        original_cols = [c for c in self.dataframe.columns if not c.startswith('_') and c != 'row_id'
+                         and not c.endswith('_num') and not c.endswith('_status') and not c.endswith('_score')
+                         and not c.endswith('_positive') and not c.endswith('_negative') and not c.endswith('_assessed')
+                         and not c.startswith('category_') and c not in {f'{s}_positive' for s in self.journey_stages}
+                         and c not in {f'{s}_negative' for s in self.journey_stages}
+                         and c not in {f'{s}_assessed' for s in self.journey_stages}]
         return {
             'rowId': row['row_id'],
-            'row': {column: row[column] for column in DATASET_COLUMNS},
+            'row': {col: str(row[col]) for col in original_cols if col in row.index},
             'score': {
                 'score': float(row['overall_score']),
                 'assessed': int(row['overall_assessed']),
                 'available': int(row['overall_positive']),
                 'unavailable': int(row['overall_negative']),
-                'missingFeatures': self._missing_features_for_columns(row, ACCESSIBILITY_COLUMNS),
+                'missingFeatures': self._missing_features_for_columns(row, self.accessibility_columns),
+                'presentFeatures': self._present_features_for_columns(row, self.accessibility_columns),
                 'status': row['overall_status']
             },
             'journeyStages': self._journey_for_row(row)
@@ -491,5 +593,6 @@ class AccessibilityService:
 
     def refresh(self) -> None:
         self.dataframe = self._load_dataframe()
+        self._derive_schema()
         self.class_columns = self._build_class_columns()
         self._precompute_scores()

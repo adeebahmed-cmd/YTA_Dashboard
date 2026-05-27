@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
@@ -12,7 +12,7 @@ export function ScoreBarChart({ data, color }: ScoreBarChartProps) {
     <div className="chart-wrap">
       <ResponsiveContainer width="100%" height={280}>
         <BarChart data={data} margin={{ top: 12, right: 10, left: -20, bottom: 12 }}>
-          <CartesianGrid vertical={false} stroke="#d9e6e2" />
+          <CartesianGrid vertical={false} stroke="#d7eafa" />
           <XAxis dataKey="name" tickLine={false} axisLine={false} interval={0} angle={-15} textAnchor="end" height={60} />
           <YAxis tickLine={false} axisLine={false} domain={[0, 100]} />
           <Tooltip />
