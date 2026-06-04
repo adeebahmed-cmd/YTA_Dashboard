@@ -106,19 +106,17 @@ function useScrollReveal(enabled: boolean) {
   }, [enabled]);
 }
 
-function buildMapHeading(filters: DashboardFilters): string {
-  if (filters.district !== 'all') return `in ${filters.district}`;
-  if (filters.state !== 'all') return `across ${filters.state}`;
-  if (filters.locationType !== 'all') return `for ${filters.locationType} locations`;
-  return 'with location coordinates';
-}
-
 type ParameterScore = DashboardResponse['charts']['parameterScores'][number];
 
 function readableParameterLabel(label: string) {
+  if (/internal routes?\s+stairs\s+status/i.test(label)) {
+    return 'Handrailed stairs';
+  }
+
   return label
     .replace(/^Internal Routes?\s+/i, '')
     .replace(/\s+Status$/i, '')
+    .replace(/\s+Value$/i, '')
     .trim();
 }
 
@@ -136,33 +134,20 @@ function buildSelectionLabel(filters: DashboardFilters) {
     filters.locationType !== 'all' ? filters.locationType : null,
   ].filter(Boolean);
 
-  return parts.length > 0 ? parts.join(' / ') : 'this full dataset';
+  return parts.length > 0 ? parts.join(' / ') : 'India';
 }
 
-function buildAverageComparison(score: number | null, average: number) {
-  if (score === null) {
-    return 'This place type is setting the pace in the current selection.';
-  }
-
-  const difference = Math.round(score - average);
-
-  if (Math.abs(difference) <= 1) {
-    return 'It is only slightly ahead, so the current selection still needs broad improvements across place types.';
-  }
-
-  if (difference > 0) {
-    return 'People are more likely to find basic access here than in other place types in this selection.';
-  }
-
-  return 'It is the strongest option in this selection, but the overall access level still needs attention.';
+function hasActiveFilters(filters: DashboardFilters) {
+  return filters.state !== 'all'
+    || filters.district !== 'all'
+    || filters.locationType !== 'all'
+    || Boolean(filters.couponCode.trim());
 }
 
 function NarrativeTakeaway({ data, filters }: { data: DashboardResponse; filters: DashboardFilters }) {
   const weakest = cleanFindingLabel(data.metrics.weakestParameter || 'accessibility');
   const bestType = data.metrics.bestType || 'one place type';
   const selection = buildSelectionLabel(filters);
-  const bestTypeScore = data.charts.locationTypeScores.find((item) => item.name === data.metrics.bestType)?.score;
-  const bestTypeMessage = buildAverageComparison(bestTypeScore ?? null, data.metrics.overallScore);
 
   return (
     <section className="panel takeaway-panel" aria-label="Dashboard takeaway">
@@ -171,17 +156,14 @@ function NarrativeTakeaway({ data, filters }: { data: DashboardResponse; filters
         <article>
           <strong>{data.metrics.totalLocations.toLocaleString()}</strong>
           <span>checks in {selection}</span>
-          <p>{data.metrics.statesCovered.toLocaleString()} states and {data.metrics.districtsCovered.toLocaleString()} districts are represented.</p>
         </article>
         <article>
           <strong>{bestType}</strong>
           <span>best performer</span>
-          <p>{bestTypeMessage}</p>
         </article>
         <article>
           <strong>{weakest}</strong>
           <span>urgent barrier</span>
-          <p>This updates with your filters and shows the feature most often failing in the current selection.</p>
         </article>
       </div>
     </section>
@@ -193,18 +175,11 @@ function InternalRoutesDonuts({ rows }: { rows: ParameterScore[] }) {
     return null;
   }
 
-  const averageScore = Math.round(rows.reduce((sum, row) => sum + row.score, 0) / rows.length);
-  const weakest = [...rows].sort((a, b) => a.score - b.score)[0];
-
   return (
     <aside className="internal-routes-donuts" aria-label="Internal routes parameter availability">
       <div className="mini-donut-heading">
         <h3>Can people move around independently?</h3>
         <p>Internal routes show whether visitors can find their way, use stairs safely, and follow tactile paths after entering.</p>
-      </div>
-      <div className="internal-route-summary">
-        <strong>{averageScore}%</strong>
-        <span>average internal route access</span>
       </div>
       <div className="mini-donut-grid">
         {rows.map((row) => (
@@ -218,14 +193,13 @@ function InternalRoutesDonuts({ rows }: { rows: ParameterScore[] }) {
             </div>
             <div>
               <strong>{readableParameterLabel(row.label)}</strong>
-              <small>{row.available.toLocaleString()} available</small>
+              <small>
+                {row.available.toLocaleString()} of {row.totalAssessed.toLocaleString()} available
+              </small>
             </div>
           </article>
         ))}
       </div>
-      <p className="internal-route-gap">
-        Biggest barrier: <strong>{readableParameterLabel(weakest.label)}</strong>
-      </p>
     </aside>
   );
 }
@@ -380,6 +354,9 @@ export function Dashboard() {
       return { title: category.title, score };
     })
     .sort((a, b) => a.score - b.score)[0];
+  const mapStatCount = hasActiveFilters(filters)
+    ? dashboardData.map.visibleCount
+    : dashboardData.map.totalMappable;
 
   return (
     <main className="dashboard-shell">
@@ -394,22 +371,22 @@ export function Dashboard() {
             </span>
           </div>
           <span className="eyebrow">Yes to Access Dashboard</span>
-          <h1>Turning accessibility checks into evidence for action.</h1>
+          <h1>From Accessibility checks to Action</h1>
           <p>
-            Yes to Access was created to make accessibility visible, measurable, and actionable. This dashboard brings
-            together citizen-led accessibility checks from public places across India, helping identify where people face
-            barriers, which features are missing, and where urgent improvements are needed.
+            Yes to Access brings together citizen-led accessibility checks from public places across India. It helps show where people face barriers, what facilities are missing, and which places need urgent improvement.
+
+With the app’s map, people can easily find accessible places, check important details, and plan their independent visit.
           </p>
         </div>
         <div className="hero-right-col">
           <div className="hero-counter" aria-label="Total accessibility checked records">
-            <span className="hero-counter-eyebrow">locations audited</span>
+            <span className="hero-counter-eyebrow">locations checked</span>
             <strong ref={counterRef} aria-live="polite" suppressHydrationWarning>0</strong>
             <span className="hero-counter-label">accessibility checked records</span>
           </div>
           <div className="hero-engagement-stats" aria-label="App usage">
             <div>
-              <strong>15,000+</strong>
+              <strong>16,000+</strong>
               <span>app users</span>
             </div>
             <div>
@@ -445,19 +422,15 @@ export function Dashboard() {
           <section className="panel section-card map-highlight">
             <div className="section-heading map-highlight-header">
               <div>
-                <h2>Audited places {buildMapHeading(filters)}</h2>
+                <h2>Accessibility checks mapped across India</h2>
                 <p className="section-note map-highlight-copy">
-                  Each pin marks an accessibility check. Click a location to open its score, place type, and detailed barriers.
+                  Each pin marks a public place with location data. Click a pin to view its accessibility status and key place details.
                 </p>
               </div>
               <div className="map-highlight-stats" aria-label="Mapped location summary">
                 <div>
-                  <strong>{dashboardData.map.visibleCount.toLocaleString()}</strong>
+                  <strong>{mapStatCount.toLocaleString()}</strong>
                   <span>shown on map</span>
-                </div>
-                <div>
-                  <strong>{dashboardData.map.totalMappable.toLocaleString()}</strong>
-                  <span>with coordinates</span>
                 </div>
               </div>
             </div>
@@ -479,9 +452,6 @@ export function Dashboard() {
                 <p className="section-note">A ramp only helps when its slope supports independent movement. This view separates gentle, manageable, and too-steep ramp values.</p>
               </div>
               <EntranceRampValueChart data={dashboardData.charts.entranceRampValues} />
-              <p className="chart-insight">
-                Use this view to separate ramp presence from ramp quality; the most useful fix is the one that makes independent entry possible.
-              </p>
             </section>
 
             <section className="panel section-card internal-routes-panel">
@@ -490,16 +460,20 @@ export function Dashboard() {
           </div>
 
           <section className="panel section-card parameter-highlight">
-            <div className="section-heading compact">
+            <div className="section-heading compact parameter-section-heading">
               <div>
-                <h2>Grouped accessibility parameters</h2>
+                <h2>Accessibility journey by feature area</h2>
               </div>
-              <p className="section-note">Grouped by Parking, Approach, Entrance, Internal Routes, and Toilet so each category is easier to compare at a glance.</p>
+              <div className="section-note parameter-section-note">
+                <p>Parking, Approach, Entrance, Internal Routes, and Toilet,</p>
+                <p>together show where public spaces support independent movement.</p>
+              </div>
             </div>
             <GroupedParameterChart data={dashboardData.charts.parameterScores} groups={dashboardData.schema.categories} />
             {weakestCategory && (
               <p className="chart-insight">
-                The weakest journey area in this selection is {weakestCategory.title}, averaging {weakestCategory.score}% availability across its measured features.
+                Note: Yes to Access data is crowdsourced and may vary by location, time, and submitted information. 
+                It should be used as a guide to understand accessibility, not as an official certification.
               </p>
             )}
           </section>

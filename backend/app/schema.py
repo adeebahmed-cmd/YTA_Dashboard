@@ -11,6 +11,22 @@ EXCLUDED_COLUMNS = {
     'Entrance Lift',
     'Entrance Ramp',
     'Entrance Stair Handrail Availability',
+    'Approach Pathway Status',
+    'Approach Step free entrance from gate to parking Status',
+    'Approach Traction Status',
+    'Entrance Door Status',
+    'Entrance Traction Status',
+    'Internal Routes Corridor Status',
+    'Internal Routes Traction Status',
+    'Parking Proximity to entrance Status',
+    'Toilet Door Status',
+    'Toilet Traction Status',
+    'Toilet Type Status',
+}
+INCLUDED_VALUE_COLUMNS = {
+    'Approach Pathway Value',
+    'Entrance Door Value',
+    'Toilet Door Value',
 }
 
 # Ordered list — first matching category wins per column
@@ -23,11 +39,11 @@ CATEGORY_KEYWORDS: list[tuple[str, list[str]]] = [
 ]
 
 CATEGORY_META: dict[str, dict] = {
-    'Parking':         {'icon': '🅿️',  'accent': '#0a9396', 'narrative': 'The journey begins here. Can visitors arrive and park with ease?'},
-    'Approach':        {'icon': '🚶',  'accent': '#2d6a4f', 'narrative': 'Moving from the parking area toward the building entrance.'},
-    'Entrance':        {'icon': '🚪',  'accent': '#ca6702', 'narrative': 'The critical threshold — does the building welcome everyone in?'},
-    'Internal Routes': {'icon': '🗺️',  'accent': '#6d597a', 'narrative': 'Once inside, can visitors move freely and independently throughout?'},
-    'Toilet':          {'icon': '🚻',  'accent': '#264653', 'narrative': 'Access to facilities — a basic necessity for any extended visit.'},
+    'Parking':         {'icon': '🅿️',  'accent': '#0a9396', 'narrative': 'The journey starts before the entrance. Parking should make arrival simple, not stressful.'},
+    'Approach':        {'icon': '🚶',  'accent': '#2d6a4f', 'narrative': 'This is the path from arrival to the door. A clear, step-free route helps people move with confidence.'},
+    'Entrance':        {'icon': '🚪',  'accent': '#ca6702', 'narrative': 'The entrance decides whether someone can get in without asking for help.'},
+    'Internal Routes': {'icon': '🗺️',  'accent': '#6d597a', 'narrative': 'Once inside, people need clear routes, safe stairs, and tactile support to move independently.'},
+    'Toilet':          {'icon': '🚻',  'accent': '#264653', 'narrative': 'Toilet access matters for comfort, dignity, and longer visits.'},
 }
 
 JOURNEY_STAGE_DEFINITIONS: list[tuple[str, str, list[str]]] = [
@@ -46,6 +62,8 @@ def derive_schema(csv_columns: list[str]) -> dict:
         col = col.strip()
         if not col or col in METADATA_COLUMNS or col in EXCLUDED_COLUMNS:
             continue
+        if not col.endswith(' Status') and col not in INCLUDED_VALUE_COLUMNS:
+            continue
         col_lower = col.lower()
         for category, keywords in CATEGORY_KEYWORDS:
             if any(kw in col_lower for kw in keywords):
@@ -58,6 +76,10 @@ def derive_schema(csv_columns: list[str]) -> dict:
         for cat, _ in CATEGORY_KEYWORDS
         if cat in ordered
     }
+    if 'Toilet' in system_categories and 'Toilet Door Value' in system_categories['Toilet']:
+        system_categories['Toilet'] = [
+            col for col in system_categories['Toilet'] if col != 'Toilet Door Value'
+        ] + ['Toilet Door Value']
 
     accessibility_columns = [col for cols in system_categories.values() for col in cols]
 

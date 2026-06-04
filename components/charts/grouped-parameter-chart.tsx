@@ -33,26 +33,32 @@ function scoreTier(score: number): { label: string; color: string; bg: string } 
 }
 
 function readableFeatureName(label: string): string {
-  const normalized = label.replace(/\s+Availability$/i, '').trim();
+  const normalized = label
+    .replace(/\s+(Status|Value|Availability)$/i, '')
+    .replace(/^(\w+)\s+\1\s+/i, '$1 ')
+    .trim();
   const specialNames: Record<string, string> = {
-    'Accessible Parking space': 'accessible parking spaces',
+    'Parking Parking space': 'accessible parking spaces',
     'Parking Tactile paths': 'tactile paths',
     'Parking Signage': 'parking signage',
-    'Approach Signage': 'wayfinding signage',
-    'Approach Tactile Path': 'tactile paths to the entrance',
+    'Approach Signage': 'clear signage',
+    'Approach Pathway': 'step-free approach pathways',
+    'Approach Tactile paths': 'tactile paths to the entrance',
+    'Entrance Door': 'entrance doors',
     'Entrance Signage': 'entrance signage',
     'Entrance Lift': 'lifts',
     'Entrance Ramp': 'ramps',
-    'Entrance Stair Handrail': 'stair handrails',
+    'Entrance Stairs': 'handrailed stairs',
     'Entrance Tactile paths': 'entrance tactile paths',
-    'Entrance Wheelchair': 'wheelchair support',
-    'Internal Routes Signage': 'internal wayfinding signage',
-    'Internal Route Stair Handrail': 'stair handrails inside the building',
+    'Entrance Wheelchair availability': 'wheelchair support',
+    'Internal Routes Signage': 'clear internal signage',
+    'Internal Routes Stairs': 'handrailed stairs inside the building',
     'Internal Routes Tactile paths': 'tactile paths inside the building',
-    'Accessible Toilet': 'accessible toilets',
+    'Toilet Accessibility': 'accessible toilets',
     'Toilet Signage': 'toilet signage',
-    'Toilet Tactile Path': 'tactile paths to toilets',
-    'Accessible Toilet Sink': 'accessible toilet sinks'
+    'Toilet Tactile paths': 'tactile paths to toilets',
+    'Toilet sink height': 'accessible sink height',
+    'Toilet Door': 'toilet doors'
   };
 
   if (specialNames[normalized]) {
@@ -60,6 +66,45 @@ function readableFeatureName(label: string): string {
   }
 
   return normalized.charAt(0).toLowerCase() + normalized.slice(1);
+}
+
+function dashboardParameterHeading(label: string): string {
+  const normalized = label
+    .replace(/\s+(Status|Value)$/i, '')
+    .replace(/^(\w+)\s+\1\s+/i, '$1 ')
+    .trim();
+
+  const headings: Record<string, string> = {
+    'Parking Signage': 'Parking Signage',
+    'Parking Parking space': 'Accessible Parking Space',
+    'Parking Tactile paths': 'Parking Tactile Paths',
+    'Approach Pathway': 'Step-Free Approach Pathway',
+    'Approach Signage': 'Clear Approach Signage',
+    'Approach Tactile paths': 'Approach Tactile Paths',
+    'Entrance Door': 'Accessible Entrance Door',
+    'Entrance Signage': 'Entrance Signage',
+    'Entrance Lift': 'Lift Access',
+    'Entrance Ramp': 'Ramp Access',
+    'Entrance Stairs': 'Handrailed Stairs',
+    'Entrance Tactile paths': 'Entrance Tactile Paths',
+    'Entrance Wheelchair availability': 'Wheelchair Availability',
+    'Internal Routes Signage': 'Clear Internal Signage',
+    'Internal Routes Stairs': 'Handrailed Stairs',
+    'Internal Routes Tactile paths': 'Internal Tactile Paths',
+    'Toilet Accessibility': 'Accessible Toilet',
+    'Toilet Signage': 'Toilet Signage',
+    'Toilet Tactile paths': 'Toilet Tactile Paths',
+    'Toilet sink height': 'Accessible Sink Height',
+    'Toilet Door': 'Accessible Toilet Door'
+  };
+
+  if (headings[normalized]) {
+    return headings[normalized];
+  }
+
+  return normalized
+    .replace(/\b\w/g, (char) => char.toUpperCase())
+    .trim();
 }
 
 function formatFeatureList(features: string[]): string {
@@ -75,7 +120,6 @@ function getDataMeaning(group: ScoredSchemaCategory, rows: ParameterScore[]): st
   }
 
   const weakestFeatures = [...rows]
-    .filter((row) => row.unavailable > row.available)
     .sort((a, b) => a.score - b.score)
     .slice(0, 2)
     .map((row) => readableFeatureName(row.label));
@@ -83,36 +127,36 @@ function getDataMeaning(group: ScoredSchemaCategory, rows: ParameterScore[]): st
   const featureList = formatFeatureList(weakestFeatures);
   const copy: Record<string, MeaningCopy> = {
     Parking: {
-      poor: `Most audited locations do not provide the basic parking features needed for independent access, especially ${featureList}.`,
-      moderate: `Parking access is inconsistent across audited locations, with visitors most likely to be held back by gaps in ${featureList}.`,
-      high: `Parking support is present in most audited locations, though ${featureList} should still be checked before calling the arrival experience dependable.`
+      poor: `The first hurdle is still outside the building: ${featureList} are where arrival most often breaks down.`,
+      moderate: `Parking is halfway there. Visitors may find some support, but ${featureList} still make arrival uncertain.`,
+      high: `Arrival looks fairly strong. A closer check on ${featureList} can make parking feel dependable.`
     },
     Approach: {
-      poor: `The route from arrival point to entrance is often not easy to follow independently, especially where ${featureList} are missing.`,
-      moderate: `Approach routes show partial support, but ${featureList} still make the first movement toward the building less predictable.`,
-      high: `Most approach routes give visitors enough support to find the entrance, with remaining improvements concentrated around ${featureList}.`
+      poor: `The route to the door is not yet smooth. ${featureList} are the points most likely to slow someone down.`,
+      moderate: `The approach gives some help, but it is not consistent. ${featureList} are the places to tighten first.`,
+      high: `The route to the entrance is mostly clear. Improving ${featureList} would make the approach easier to trust.`
     },
     Entrance: {
-      poor: `The building threshold is a major barrier in many audited locations, with the weakest support around ${featureList}.`,
-      moderate: `Entrances are partly accessible, but inconsistent ${featureList} can still decide whether someone can get inside without help.`,
-      high: `Most entrances provide the expected access features, while ${featureList} remain the main items to tighten.`
+      poor: `This is the make-or-break point. Many places still fall short on ${featureList}.`,
+      moderate: `Entry is possible in some places, but not predictable. ${featureList} can decide whether help is needed.`,
+      high: `Entrances are in good shape overall. Fine-tuning ${featureList} would make entry smoother.`
     },
     'Internal Routes': {
-      poor: `Movement inside the building is still difficult in many audited locations, especially because ${featureList} are not reliably available.`,
-      moderate: `Internal movement is uneven: some routes work, but gaps in ${featureList} can interrupt independent navigation.`,
-      high: `Most indoor routes support independent movement, with remaining attention needed on ${featureList}.`
+      poor: `Once inside, the journey can still get interrupted. ${featureList} are the main trouble spots.`,
+      moderate: `Movement inside is patchy: some parts work, while ${featureList} can break the flow.`,
+      high: `Indoor movement is mostly supported. Stronger ${featureList} would make the visit easier from start to finish.`
     },
     Toilet: {
-      poor: `Basic facility access is missing in many audited locations, with the biggest concern around ${featureList}.`,
-      moderate: `Toilet access is only partly covered, so gaps in ${featureList} may still limit longer or more comfortable visits.`,
-      high: `Most audited locations provide core toilet access, while ${featureList} are the remaining details to improve.`
+      poor: `Comfort and dignity are still at risk here. The biggest gaps are ${featureList}.`,
+      moderate: `Toilet access is partly covered, but ${featureList} can still make longer visits difficult.`,
+      high: `Toilet access is one of the stronger parts. Better ${featureList} would make it more complete.`
     }
   };
 
   const categoryCopy = copy[group.title] ?? {
-    poor: `The audited data shows serious gaps, especially around ${featureList}.`,
-    moderate: `The audited data shows mixed availability, with the biggest gaps around ${featureList}.`,
-    high: `The audited data shows strong availability overall, while ${featureList} still need attention.`
+    poor: `The data shows serious gaps, especially around ${featureList}.`,
+    moderate: `The data is mixed, with the biggest gaps around ${featureList}.`,
+    high: `The data looks strong overall, while ${featureList} still need attention.`
   };
 
   if (group.avgScore < 45) return categoryCopy.poor;
@@ -128,11 +172,18 @@ const CATEGORY_IMAGES: Record<string, string> = {
   'Toilet':          '/images/category-toilet.png',
 };
 
+const EXCLUDED_PARAMETER_KEYS = new Set([
+  'Approach Pathway Status',
+  'Approach Pathway Value',
+  'Toilet sink height Status',
+]);
+
 export function GroupedParameterChart({ data, groups }: GroupedParameterChartProps) {
   const scoreMap = new Map(data.map((item) => [item.key, item]));
 
   const groupsWithData = groups.map((group) => {
     const rows = group.columns
+      .filter((col) => !EXCLUDED_PARAMETER_KEYS.has(col))
       .map((col) => scoreMap.get(col))
       .filter((item): item is ParameterScore => Boolean(item));
     const avgScore = rows.length
@@ -180,7 +231,7 @@ export function GroupedParameterChart({ data, groups }: GroupedParameterChartPro
               </div>
 
               <article
-                className="journey-card"
+                className={`journey-card ${i % 2 === 1 ? 'bars-left' : 'bars-right'}`}
                 style={{ '--accent': group.accent } as React.CSSProperties}
                 aria-label={`${group.title} accessibility stage`}
               >
@@ -192,7 +243,7 @@ export function GroupedParameterChart({ data, groups }: GroupedParameterChartPro
                       </div>
                       <p className="journey-narrative">{group.narrative}</p>
                       <div className="journey-meaning-box">
-                        <strong>What this means</strong>
+                        <strong>The data tells us:</strong>
                         <p>{getDataMeaning(group, group.rows)}</p>
                       </div>
                     </div>
@@ -210,7 +261,7 @@ export function GroupedParameterChart({ data, groups }: GroupedParameterChartPro
                     return (
                       <article key={row.key} className="parameter-row">
                         <div className="parameter-row-top">
-                          <strong>{row.label}</strong>
+                          <strong>{dashboardParameterHeading(row.label)}</strong>
                           <span
                             className="parameter-score-chip"
                             style={{ color: rowTier.color, background: rowTier.bg }}

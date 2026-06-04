@@ -6,10 +6,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .india_geography import normalize_district, normalize_state
 from .schema import METADATA_COLUMNS, derive_schema
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 DATASET_PATH = BASE_DIR / 'uploads' / 'accessibility-data.csv'
+MAP_POINT_LIMIT = 5000
 NEGATIVE_PATTERNS = ('not accessible', 'not available', 'not detected', 'absent', 'handrail not available')
 POSITIVE_PATTERNS = ('accessible', 'available', 'yes', 'present', 'detected', 'handrail available')
 IGNORED_PATTERNS = ('not assessed', 'data not captured', 'no angle captured', 'null', 'undefined')
@@ -34,6 +36,11 @@ class AccessibilityService:
         for col in METADATA_COLUMNS:
             if col not in frame.columns:
                 frame[col] = ''
+        frame['State'] = frame['State'].astype(str).map(normalize_state)
+        frame['District'] = [
+            normalize_district(state, district)
+            for state, district in zip(frame['State'].astype(str), frame['District'].astype(str))
+        ]
         frame.insert(0, 'row_id', frame.index.astype(str))
         return frame
 
@@ -156,6 +163,10 @@ class AccessibilityService:
     def _group_scores(self, frame: pd.DataFrame, field: str) -> list[dict[str, Any]]:
         if frame.empty:
             return []
+        if field in {'State', 'District'}:
+            frame = frame[frame[field].astype(str).str.strip() != '']
+            if frame.empty:
+                return []
         grouped = (
             frame.groupby(field, dropna=False)
             .agg(score=('overall_score', 'mean'), locations=('row_id', 'count'))
@@ -209,11 +220,9 @@ class AccessibilityService:
             & ~moderate_mask
             & ~not_accessible_mask
         )
-        other_mask = ~(missing_mask | accessible_mask | moderate_mask | not_accessible_mask)
-
         items = [
             {
-                'label': 'Gentle Ramp',
+                'label': 'Perfectly Usable Ramp',
                 'count': int(accessible_mask.sum()),
                 'tone': 'good'
             },
@@ -233,10 +242,6 @@ class AccessibilityService:
                 'tone': 'muted'
             }
         ]
-        other_count = int(other_mask.sum())
-        if other_count:
-            items.append({'label': 'Other ramp value', 'count': other_count, 'tone': 'muted'})
-
         for item in items:
             item['percentage'] = round((item['count'] / total) * 100, 1) if total else 0.0
 
@@ -393,26 +398,56 @@ class AccessibilityService:
             'totalPages': total_pages
         }
 
-    def _map_points(self, frame: pd.DataFrame) -> dict[str, Any]:
+    def _map_points(self, frame: pd.DataFrame, selected_row_id: str | None = None) -> dict[str, Any]:
         mappable = frame.dropna(subset=['Latitude_num', 'Longitude_num'])
-        points = []
-        for _, row in mappable.iterrows():
-            points.append({
-                'rowId': row['row_id'],
-                'couponCode': row['Coupon Code'],
-                'city': row['City'],
-                'district': row['District'],
-                'state': row['State'],
-                'locationType': row['Location Type'],
-                'latitude': float(row['Latitude_num']),
-                'longitude': float(row['Longitude_num']),
-                'score': float(row['overall_score']),
-                'missingFeaturesCount': len(self._missing_features_for_columns(row, self.accessibility_columns)),
-                'status': row['overall_status']
-            })
+        total_mappable = int(len(mappable))
+
+        if total_mappable > MAP_POINT_LIMIT:
+            positions = np.linspace(0, total_mappable - 1, MAP_POINT_LIMIT, dtype=int)
+            point_frame = mappable.iloc[positions]
+            if selected_row_id:
+                selected = mappable[mappable['row_id'] == selected_row_id]
+                if not selected.empty and selected.iloc[0]['row_id'] not in set(point_frame['row_id']):
+                    point_frame = pd.concat([selected.iloc[:1], point_frame]).drop_duplicates('row_id')
+        else:
+            point_frame = mappable
+
+        if point_frame.empty:
+            points = []
+        else:
+            class_frame = point_frame[list(self.class_columns.values())]
+            point_frame = point_frame.assign(missingFeaturesCount=(class_frame == -1).sum(axis=1))
+            points = (
+                point_frame[[
+                    'row_id',
+                    'Coupon Code',
+                    'City',
+                    'District',
+                    'State',
+                    'Location Type',
+                    'Latitude_num',
+                    'Longitude_num',
+                    'overall_score',
+                    'missingFeaturesCount',
+                    'overall_status',
+                ]]
+                .rename(columns={
+                    'row_id': 'rowId',
+                    'Coupon Code': 'couponCode',
+                    'City': 'city',
+                    'District': 'district',
+                    'State': 'state',
+                    'Location Type': 'locationType',
+                    'Latitude_num': 'latitude',
+                    'Longitude_num': 'longitude',
+                    'overall_score': 'score',
+                    'overall_status': 'status',
+                })
+                .to_dict(orient='records')
+            )
         return {
             'points': points,
-            'totalMappable': int(len(mappable)),
+            'totalMappable': total_mappable,
             'visibleCount': int(len(points))
         }
 
@@ -543,7 +578,7 @@ class AccessibilityService:
             },
             'insights': self._insights(filtered, comparison_field, comparison_a),
             'table': self._table_rows(filtered, page, page_size),
-            'map': self._map_points(filtered),
+            'map': self._map_points(filtered, selected_row_id),
             'journeySummary': {
                 'rowId': selected_row['row_id'] if selected_row is not None else None,
                 'couponCode': selected_row['Coupon Code'] if selected_row is not None else None,

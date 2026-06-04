@@ -848,9 +848,9 @@ tr:hover {
 
 .map-highlight-stats {
   display: grid;
-  grid-template-columns: repeat(2, minmax(7.5rem, 1fr));
-  gap: 0.8rem;
-  min-width: min(100%, 18rem);
+  grid-template-columns: minmax(7.5rem, 10rem);
+  justify-content: end;
+  min-width: 10rem;
 }
 
 .map-highlight-stats div {
@@ -860,6 +860,7 @@ tr:hover {
   border: 1px solid rgba(22, 135, 201, 0.14);
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.78);
+  text-align: center;
 }
 
 .map-highlight-stats strong {
@@ -1043,6 +1044,18 @@ tr:hover {
 
 .detail-meta {
   color: var(--muted);
+}
+
+.detail-disclaimer {
+  margin: 0.85rem 0 1rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid rgba(238, 131, 35, 0.22);
+  border-left: 3px solid var(--amber);
+  border-radius: 10px;
+  background: rgba(238, 131, 35, 0.08);
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
 }
 
 .detail-score-box {
@@ -1323,6 +1336,8 @@ tr:hover {
 }
 
 .journey-card-content {
+  grid-column: 1;
+  grid-row: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1330,6 +1345,8 @@ tr:hover {
 }
 
 .journey-card-illustration {
+  grid-column: 2;
+  grid-row: 1;
   width: 100%;
   min-height: 100%;
   border-radius: 12px;
@@ -1419,9 +1436,54 @@ tr:hover {
   margin-bottom: 1.4rem;
 }
 
+.parameter-section-heading {
+  display: grid;
+  grid-template-columns: minmax(15rem, 0.85fr) minmax(22rem, 1.15fr);
+  gap: clamp(1.5rem, 4vw, 4rem);
+  align-items: start;
+}
+
+.parameter-section-heading h2 {
+  max-width: 24rem;
+}
+
+.parameter-section-note {
+  max-width: 44rem;
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-left: 3px solid #8f4197;
+  border-radius: 10px;
+  background: rgba(143, 65, 151, 0.08);
+  color: #5f3b72;
+  font-size: 0.98rem;
+  line-height: 1.55;
+}
+
+.parameter-section-note p {
+  margin: 0;
+}
+
+.parameter-section-note p + p {
+  margin-top: 0.35rem;
+}
+
 .parameter-group-rows {
+  grid-column: 3;
+  grid-row: 1;
   display: grid;
   gap: 0.95rem;
+}
+
+.journey-card.bars-left .parameter-group-rows {
+  grid-column: 1;
+}
+
+.journey-card.bars-left .journey-card-content {
+  grid-column: 3;
+}
+
+.journey-card.bars-left .journey-card-illustration {
+  grid-column: 2;
 }
 
 .parameter-row {
@@ -1846,20 +1908,25 @@ tr:hover {
 
 .ramp-internal-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.75fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.25rem;
   align-items: stretch;
   margin-bottom: 1.4rem;
 }
 
 .ramp-internal-layout > .section-card {
-  height: 100%;
   margin-bottom: 0;
 }
 
 .ramp-internal-layout > .chart-card {
   display: flex;
   flex-direction: column;
+}
+
+.ramp-internal-layout .section-heading.compact h2,
+.mini-donut-heading h3 {
+  font-size: 1.45rem;
+  line-height: 1.18;
 }
 
 .ramp-internal-layout .ramp-value-chart {
@@ -1946,11 +2013,13 @@ tr:hover {
 .internal-routes-donuts {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.25rem;
+  height: 100%;
   min-width: 0;
 }
 
 .internal-routes-panel {
+  display: flex;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.97), rgba(255, 255, 255, 0.94)),
     radial-gradient(circle at top right, rgba(143, 65, 151, 0.12), transparent 34%);
@@ -1970,51 +2039,29 @@ tr:hover {
 .mini-donut-heading p {
   margin: 0.65rem 0 0;
   color: var(--muted);
-  font-size: 0.88rem;
-  line-height: 1.68;
-}
-
-.internal-route-summary {
-  display: grid;
-  gap: 0.35rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid rgba(143, 65, 151, 0.18);
-  border-radius: 10px;
-  background: rgba(143, 65, 151, 0.09);
-}
-
-.internal-route-summary strong {
-  color: #8f4197;
-  font-family: var(--font-mono);
-  font-size: 2rem;
-  line-height: 1;
-}
-
-.internal-route-summary span {
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  line-height: 1.45;
+  font-size: 1.08rem;
+  font-weight: 500;
+  line-height: 1.55;
 }
 
 .mini-donut-grid {
   display: grid;
-  gap: 0.85rem;
+  gap: 1.25rem;
+  flex: 1;
+  align-content: center;
 }
 
 .mini-donut-card {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: 0.7rem;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 0.95rem;
   align-items: center;
   min-width: 0;
 }
 
 .mini-donut {
-  width: 64px;
-  height: 64px;
+  width: 78px;
+  height: 78px;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -2026,7 +2073,7 @@ tr:hover {
 .mini-donut::after {
   content: "";
   position: absolute;
-  inset: 8px;
+  inset: 10px;
   border-radius: inherit;
   background: #ffffff;
 }
@@ -2036,13 +2083,13 @@ tr:hover {
   z-index: 1;
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 0.84rem;
+  font-size: 1.08rem;
   font-weight: 800;
 }
 
 .mini-donut-card strong {
   display: block;
-  font-size: 0.9rem;
+  font-size: 1.08rem;
   line-height: 1.42;
   margin-bottom: 0.28rem;
 }
@@ -2050,20 +2097,8 @@ tr:hover {
 .mini-donut-card small {
   display: block;
   color: var(--muted);
-  font-size: 0.78rem;
-}
-
-.internal-route-gap {
-  margin: 0;
-  padding-top: 0.85rem;
-  border-top: 1px solid rgba(26, 16, 38, 0.1);
-  color: var(--muted);
-  font-size: 0.86rem;
-  line-height: 1.68;
-}
-
-.internal-route-gap strong {
-  color: var(--ink);
+  font-size: 0.98rem;
+  line-height: 1.45;
 }
 
 /* -- App engagement metrics -- */
@@ -2217,7 +2252,7 @@ tr:hover {
   }
 
   .journey-card {
-    grid-template-columns: minmax(0, 1fr) minmax(180px, 0.65fr);
+    grid-template-columns: minmax(180px, 0.95fr) minmax(150px, 0.6fr) minmax(220px, 1fr);
   }
 
   .journey-card-content {
@@ -2228,8 +2263,20 @@ tr:hover {
     grid-column: 2;
   }
 
+  .journey-card.bars-left .journey-card-content {
+    grid-column: 3;
+  }
+
+  .journey-card.bars-left .journey-card-illustration {
+    grid-column: 2;
+  }
+
   .parameter-group-rows {
-    grid-column: 1 / -1;
+    grid-column: 3;
+  }
+
+  .journey-card.bars-left .parameter-group-rows {
+    grid-column: 1;
   }
 }
 
@@ -2273,7 +2320,18 @@ tr:hover {
 
   .map-highlight-stats {
     width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    min-width: 0;
+  }
+
+  .parameter-section-heading {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  .parameter-section-note {
+    max-width: none;
   }
 
   .journey-card {
@@ -2283,6 +2341,13 @@ tr:hover {
   .journey-card-content,
   .journey-card-illustration {
     grid-column: 1;
+    grid-row: auto;
+  }
+
+  .journey-card.bars-left .journey-card-content,
+  .journey-card.bars-left .journey-card-illustration {
+    grid-column: 1;
+    grid-row: auto;
   }
 
   .journey-card-illustration {
@@ -2291,6 +2356,12 @@ tr:hover {
 
   .parameter-group-rows {
     grid-column: 1;
+    grid-row: auto;
+  }
+
+  .journey-card.bars-left .parameter-group-rows {
+    grid-column: 1;
+    grid-row: auto;
   }
 
   .ramp-internal-layout {

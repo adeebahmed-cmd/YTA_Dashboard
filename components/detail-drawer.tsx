@@ -39,6 +39,9 @@ export function DetailDrawer({ location, onClose }: DetailDrawerProps) {
         <span className="eyebrow">Selected record details</span>
         <h2 id="detail-drawer-title">{location.row['Coupon Code'] || 'Selected record'}</h2>
         <p className="detail-meta">{location.row['Location Type']} | {location.row['City']}, {location.row['District']}, {location.row['State']}</p>
+        <p className="detail-disclaimer">
+          Accessibility details are based on volunteer-led accessibility checks and may not up to date.
+        </p>
 
         <section className="detail-missing-summary">
           <div>
