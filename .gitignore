@@ -9,5 +9,7 @@ frontend.dev.out.log
 frontend.dev.err.log
 backend/.venv
 backend/*.log
-public/uploads/*.csv
-public/uploads/*.xlsx
+public/uploads/*
+
+!public/uploads/accessibility-data.csv
+!public/uploads/accessibility-data.xlsx
